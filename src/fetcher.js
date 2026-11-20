@@ -1,9 +1,11 @@
-import axios from 'axios'
+import { request } from './http.js'
 import ProcessResult from './process-result.js'
 import { RuntimeError } from './errors/runtime-error.js'
 import Misc from './miscellaneous.js'
 import logger from './logger.js'
 
+const FINANCE_URL = 'https://finance.melroy.org/v1'
+const EXPLORER_URL = 'https://bchexplorer.cash/api/v1'
 const CHART_IMAGE_API_KEY = process.env.CHART_IMAGE_API_KEY || ''
 
 /**
@@ -13,34 +15,6 @@ export default class Fetcher {
   constructor(bitcoinCash, fulcrum) {
     this.bitcoinCash = bitcoinCash
     this.fulcrum = fulcrum
-    this.jsFinance = axios.create({
-      baseURL: 'https://finance.melroy.org/v1',
-      timeout: 10000
-    })
-    this.explorer = axios.create({
-      baseURL: 'https://bchexplorer.cash/api/v1',
-      timeout: 10000
-    })
-    this.chart = axios.create({
-      baseURL: 'https://api.chart-img.com/v1',
-      headers: {
-        Authorization: 'Bearer ' + CHART_IMAGE_API_KEY
-      },
-      responseType: 'stream',
-      timeout: 10000
-    })
-    this.coinbase = axios.create({
-      baseURL: 'https://www.coinbase.com',
-      headers: {
-        Accept: 'multipart/mixed;subscriptionSpec="1.0", application/json',
-        'Content-Type': 'application/json',
-        Origin: 'https://www.coinbase.com',
-        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:149.0) Gecko/20100101 Firefox/149.0',
-        Host: 'www.coinbase.com'
-      },
-      responseType: 'stream',
-      timeout: 0
-    })
   }
 
   /**
@@ -140,9 +114,10 @@ Reachable: ${networks[i].reachable}
       return text
     } catch (error) {
       // The Bitcoin cash node returns a 500 HTTP error code
-      if (error.response && error.response.status === 500) {
-        if ('error' in error.response.data) {
-          return 'Error: ' + Misc.makeSafeMarkdownString(error.response.data.error).message
+      if (error.status === 500) {
+        const message = error.body?.error?.message ?? error.body?.error
+        if (typeof message === 'string') {
+          return 'Error: ' + Misc.makeSafeMarkdownString(message)
         } else {
           logger.error(error)
           return 'Error: Something went wrong\\. '
@@ -159,16 +134,16 @@ Reachable: ${networks[i].reachable}
    */
   async bitcoinInfo() {
     const blockchainResult = await this.bitcoinCash.getBlockChainInfo()
-    const quote = await this.jsFinance.get('/cryptos/quote/BCH', {
+    const quote = await request(FINANCE_URL + '/cryptos/quote/BCH', {
       params: {
         quote_currency: 'USD'
       }
     })
     const miningResultLocal = await this.bitcoinCash.getMiningInfo()
-    const miningResult = await this.jsFinance.get('/cryptos/mining/BCH')
+    const miningResult = await request(FINANCE_URL + '/cryptos/mining/BCH')
     const bestBlockResult = await this.bitcoinCash.getBlock(blockchainResult.bestblockhash)
-    if (miningResult.data) {
-      return ProcessResult.bitcoinCashStats(blockchainResult, quote.data, miningResultLocal, miningResult.data, bestBlockResult)
+    if (miningResult) {
+      return ProcessResult.bitcoinCashStats(blockchainResult, quote, miningResultLocal, miningResult, bestBlockResult)
     } else {
       return 'Mining data response was empty\\.'
     }
@@ -201,9 +176,10 @@ In Block Height: [${blockInfo.height}](${Misc.blockchainExplorerUrl()}/block/${r
       return text
     } catch (error) {
       // The Bitcoin cash node returns a 500 HTTP error code
-      if (error.response && error.response.status === 500) {
-        if ('error' in error.response.data) {
-          return 'Error: ' + Misc.makeSafeMarkdownString(error.response.data.error).message
+      if (error.status === 500) {
+        const message = error.body?.error?.message ?? error.body?.error
+        if (typeof message === 'string') {
+          return 'Error: ' + Misc.makeSafeMarkdownString(message)
         } else {
           logger.error(error)
           return 'Error: Something went wrong\\. '
@@ -236,9 +212,10 @@ Preview block hash: [${blockInfo.previousblockhash}](${Misc.blockchainExplorerUr
 Next block hash: ${nextBlockText}`
     } catch (error) {
       // The Bitcoin cash node returns a 500 HTTP error code
-      if (error.response && error.response.status === 500) {
-        if ('error' in error.response.data) {
-          return 'Error: ' + Misc.makeSafeMarkdownString(error.response.data.error).message
+      if (error.status === 500) {
+        const message = error.body?.error?.message ?? error.body?.error
+        if (typeof message === 'string') {
+          return 'Error: ' + Misc.makeSafeMarkdownString(message)
         } else {
           logger.error(error)
           return 'Error: Something went wrong. '
@@ -254,11 +231,11 @@ Next block hash: ${nextBlockText}`
    * @return message
    */
   async bitcoinLatestBlocks() {
-    const blocks = await this.explorer.get('/blocks')
-    if (blocks.data && Array.isArray(blocks.data) && blocks.data.length >= 8) {
+    const blocks = await request(EXPLORER_URL + '/blocks')
+    if (blocks && Array.isArray(blocks) && blocks.length >= 8) {
       let returnData = '*Latest 8 blocks:*\n'
       for (let i = 0; i < 8; i++) {
-        const block = blocks.data[i]
+        const block = blocks[i]
         const sizeKb = (block.size / 1000.0).toString().replace('.', '\\.')
         const poolName = 'extras' in block && 'pool' in block.extras && 'name' in block.extras.pool ? block.extras.pool.name : 'Unknown'
         const poolNameMarkdownSafe = poolName ? Misc.makeSafeMarkdownString(poolName.trim()) : 'Unknown'
@@ -275,11 +252,11 @@ Next block hash: ${nextBlockText}`
    * @return message
    */
   async bitcoinLatestTransactions() {
-    const txs = await this.explorer.get('/mempool/recent')
-    if (txs.data && Array.isArray(txs.data) && txs.data.length >= 8) {
+    const txs = await request(EXPLORER_URL + '/mempool/recent')
+    if (txs && Array.isArray(txs) && txs.length >= 8) {
       let returnData = '*Latest 8 TXs:*\n'
       for (let i = 0; i < 8; i++) {
-        const tx = txs.data[i]
+        const tx = txs[i]
         const txSmall = tx.txid.substring(0, 3) + '\\.\\.\\.' + tx.txid.substr(tx.txid.length - 3)
         const amount = Misc.printCurrencyWithoutSymbol(tx.value / 100000000.0, 5)
         const fee = Misc.printNumber(tx.fee / tx.size, 0, 2)
@@ -344,17 +321,27 @@ Next block hash: ${nextBlockText}`
       }
     }
 
-    const response = await this.coinbase.post('/graphql/query?operationName=AssetPriceSubscriptionSubscription', query)
+    const stream = await request('https://www.coinbase.com/graphql/query?operationName=AssetPriceSubscriptionSubscription', {
+      headers: {
+        Accept: 'multipart/mixed;subscriptionSpec="1.0", application/json',
+        Origin: 'https://www.coinbase.com',
+        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:149.0) Gecko/20100101 Firefox/149.0'
+      },
+      json: query,
+      stream: true,
+      timeout: 0
+    })
+    if (!stream) throw new Error('Coinbase response did not include a price stream')
 
     return new Promise((resolve, reject) => {
       let buffer = ''
 
       const timer = setTimeout(() => {
-        response.data.destroy()
+        stream.destroy()
         resolve()
       }, maxDurationMs)
 
-      response.data.on('data', (chunk) => {
+      stream.on('data', (chunk) => {
         buffer += chunk.toString()
         const parts = buffer.split('\r\n')
         buffer = parts.pop()
@@ -373,11 +360,11 @@ Next block hash: ${nextBlockText}`
         }
       })
 
-      response.data.on('end', () => {
+      stream.on('end', () => {
         clearTimeout(timer)
         resolve()
       })
-      response.data.on('error', (err) => {
+      stream.on('error', (err) => {
         clearTimeout(timer)
         reject(err)
       })
@@ -392,16 +379,16 @@ Next block hash: ${nextBlockText}`
    */
   async priceQuotes(symbol, quoteSymbol = null) {
     try {
-      const rates = await this.jsFinance.get('/rates/' + symbol)
-      if (rates.data) {
-        return ProcessResult.priceOverview(symbol, rates.data, quoteSymbol)
+      const rates = await request(FINANCE_URL + '/rates/' + symbol)
+      if (rates) {
+        return ProcessResult.priceOverview(symbol, rates, quoteSymbol)
       } else {
         return 'Empty API response'
       }
     } catch (error) {
       // JS-Finance returns a non 2xx error code
-      if (error.response && 'detailed_message' in error.response.data) {
-        return 'Error: ' + Misc.makeSafeMarkdownString(error.response.data.detailed_message)
+      if (typeof error.body?.detailed_message === 'string') {
+        return 'Error: ' + Misc.makeSafeMarkdownString(error.body.detailed_message)
       } else if (error instanceof RuntimeError) {
         return 'Error: ' + Misc.makeSafeMarkdownString(error.message)
       } else {
@@ -417,16 +404,16 @@ Next block hash: ${nextBlockText}`
    */
   async detailedPriceQuotes(symbol) {
     try {
-      const rates = await this.jsFinance.get('/rates/' + symbol)
-      if (rates.data) {
-        return ProcessResult.detailedPriceOverview(symbol, rates.data)
+      const rates = await request(FINANCE_URL + '/rates/' + symbol)
+      if (rates) {
+        return ProcessResult.detailedPriceOverview(symbol, rates)
       } else {
         return 'Empty API response'
       }
     } catch (error) {
       // JS-Finance returns a non 2xx error code
-      if (error.response && 'detailed_message' in error.response.data) {
-        return 'Error: ' + Misc.makeSafeMarkdownString(error.response.data.detailed_message)
+      if (typeof error.body?.detailed_message === 'string') {
+        return 'Error: ' + Misc.makeSafeMarkdownString(error.body.detailed_message)
       } else if (error instanceof RuntimeError) {
         return 'Error: ' + Misc.makeSafeMarkdownString(error.message)
       } else {
@@ -442,16 +429,16 @@ Next block hash: ${nextBlockText}`
    */
   async dominance(symbol) {
     try {
-      const quote = await this.jsFinance.get('/cryptos/quote/' + symbol)
-      if (quote.data) {
-        return ProcessResult.dominance(symbol, quote.data)
+      const quote = await request(FINANCE_URL + '/cryptos/quote/' + symbol)
+      if (quote) {
+        return ProcessResult.dominance(symbol, quote)
       } else {
         return 'Empty API response'
       }
     } catch (error) {
       // JS-Finance returns a non 2xx error code
-      if (error.response && 'detailed_message' in error.response.data) {
-        return 'Error: ' + Misc.makeSafeMarkdownString(error.response.data.detailed_message)
+      if (typeof error.body?.detailed_message === 'string') {
+        return 'Error: ' + Misc.makeSafeMarkdownString(error.body.detailed_message)
       } else if (error instanceof RuntimeError) {
         return 'Error: ' + Misc.makeSafeMarkdownString(error.message)
       } else {
@@ -467,30 +454,29 @@ Next block hash: ${nextBlockText}`
    */
   async marketStats(symbol) {
     try {
-      const quote = await this.jsFinance.get('/cryptos/quote/' + symbol, {
+      const quote = await request(FINANCE_URL + '/cryptos/quote/' + symbol, {
         params: {
           quote_currency: 'USD'
         }
       })
-      const meta = await this.jsFinance.get('/cryptos/meta/' + symbol)
+      const meta = await request(FINANCE_URL + '/cryptos/meta/' + symbol)
       let rates = null
       try {
-        rates = await this.jsFinance.get('/rates/' + symbol)
-        rates = rates.data
+        rates = await request(FINANCE_URL + '/rates/' + symbol)
       } catch (err) {
         // Continue without exchange rates
         logger.error('(internal) Could not get exchange rates (symbol: ' + symbol + ') during marketStats(). With error: ' + err.message)
       }
-      if (quote.data && meta.data) {
+      if (quote && meta) {
         // Note: rates could be an object containing the rates or null
-        return ProcessResult.marketStats(symbol, quote.data, meta.data, rates)
+        return ProcessResult.marketStats(symbol, quote, meta, rates)
       } else {
         return 'Empty API response'
       }
     } catch (error) {
       // JS-Finance returns a non 2xx error code
-      if (error.response && 'detailed_message' in error.response.data) {
-        return 'Error: ' + Misc.makeSafeMarkdownString(error.response.data.detailed_message)
+      if (typeof error.body?.detailed_message === 'string') {
+        return 'Error: ' + Misc.makeSafeMarkdownString(error.body.detailed_message)
       } else if (error instanceof RuntimeError) {
         return 'Error: ' + Misc.makeSafeMarkdownString(error.message)
       } else {
@@ -536,13 +522,12 @@ Next block hash: ${nextBlockText}`
       'CRV'
     ]
     // Retrieve the limit size + the array size of the currency we filter out (eg. to be able to still have 20 items to return)
-    const response = await this.jsFinance.get('/cryptos', {
+    const listingResults = await request(FINANCE_URL + '/cryptos', {
       params: {
         quote_currency: 'USD',
         limit: limit + removeCurrencySymbols.length
       }
     })
-    const listingResults = response.data
     // Filter-out the crypto currencies we don't want to list (like tokens and stable coins)
     const listingResultsFiltered = listingResults.filter((value) => {
       return !removeCurrencySymbols.includes(value.symbol)
@@ -559,13 +544,12 @@ Next block hash: ${nextBlockText}`
    * @return message
    */
   async detailedMarketOverview(limit = 25) {
-    const response = await this.jsFinance.get('/cryptos', {
+    const listingResults = await request(FINANCE_URL + '/cryptos', {
       params: {
         quote_currency: 'USD',
         limit: limit
       }
     })
-    const listingResults = response.data
     return ProcessResult.detailedMarketOverview(listingResults)
   }
 
@@ -577,27 +561,26 @@ Next block hash: ${nextBlockText}`
    */
   async chartImage(symbol, quoteSymbol = 'USD') {
     try {
-      const image = await this.chart.get('/tradingview/advanced-chart', {
+      const image = await request('https://api.chart-img.com/v1/tradingview/advanced-chart', {
         params: {
           symbol: symbol + quoteSymbol,
           interval: '4h',
           studies: ['RSI', 'MACD']
         },
-        paramsSerializer: {
-          indexes: null
-        }
+        headers: { Authorization: 'Bearer ' + CHART_IMAGE_API_KEY },
+        stream: true
       })
-      if (image.data) {
-        return image.data
+      if (image) {
+        return image
       } else {
         return 'Error: Could not find chart data in response'
       }
     } catch (error) {
       // Chart-img.com returns a non 2xx error code
-      if (error.response && 'error' in error.response.data) {
-        return 'Error: ' + Misc.makeSafeMarkdownString(error.response.data.error)
-      } else if (error.response && 'message' in error.response.data) {
-        return 'Error: ' + Misc.makeSafeMarkdownString(error.response.data.message)
+      if (typeof error.body?.error === 'string') {
+        return 'Error: ' + Misc.makeSafeMarkdownString(error.body.error)
+      } else if (typeof error.body?.message === 'string') {
+        return 'Error: ' + Misc.makeSafeMarkdownString(error.body.message)
       } else if (error instanceof RuntimeError) {
         return 'Error: ' + Misc.makeSafeMarkdownString(error.message)
       } else {

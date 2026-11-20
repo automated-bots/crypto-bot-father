@@ -65,7 +65,7 @@ export default class Fulcrum {
   /**
    * Return the confirmed and unconfirmed balances of a Bitcoin Cash address.
    * @param {String} address Bitcoin Cash address
-   * @erturn {Promise} Axios promise
+   * @return {Promise} Fulcrum result
    */
   async getBalance(address) {
     if (!this.connected) {

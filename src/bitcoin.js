@@ -1,4 +1,4 @@
-import axios from 'axios'
+import { request } from './http.js'
 
 export default class BitcoinCash {
   /**
@@ -9,16 +9,16 @@ export default class BitcoinCash {
    * @param {string} bitcoindRPCPass
    */
   constructor(bitcoindHost, bitcoindPort, bitcoindRPCUser, bitcoindRPCPass) {
-    // Local Bitcoin Cash node API
-    this.bitcoind = axios.create({
-      baseURL: 'http://' + bitcoindHost + ':' + bitcoindPort,
-      timeout: 100000,
-      auth: {
-        username: bitcoindRPCUser,
-        password: bitcoindRPCPass
-      }
-    })
+    this.rpcUrl = 'http://' + bitcoindHost + ':' + bitcoindPort + '/'
+    this.rpcHeaders = {
+      Authorization: 'Basic ' + Buffer.from((bitcoindRPCUser ?? '') + ':' + (bitcoindRPCPass ?? '')).toString('base64')
+    }
     this.rpcId = 'Crypto Bot'
+  }
+
+  async call(payload) {
+    const response = await request(this.rpcUrl, { headers: this.rpcHeaders, json: payload, timeout: 100000 })
+    return response.result
   }
 
   /*******************************
@@ -28,121 +28,93 @@ export default class BitcoinCash {
   /**
    * Get peer node info from Bitcoin cash node (BCHN)
    *
-   * @return {Promise} Axios promise
+   * @return {Promise} RPC result
    */
   getPeerInfo() {
-    return this.bitcoind
-      .post('/', {
-        method: 'getpeerinfo',
-        params: []
-      })
-      .then((response) => {
-        return Promise.resolve(response.data.result)
-      })
+    return this.call({
+      method: 'getpeerinfo',
+      params: []
+    })
   }
 
   /**
    * Get blockchain info
-   * @return {Promise} Axios promise
+   * @return {Promise} RPC result
    */
   getBlockChainInfo() {
-    return this.bitcoind
-      .post('/', {
-        jsonrpc: '1.0',
-        id: this.rpcId,
-        method: 'getblockchaininfo',
-        params: []
-      })
-      .then((response) => {
-        return Promise.resolve(response.data.result)
-      })
+    return this.call({
+      jsonrpc: '1.0',
+      id: this.rpcId,
+      method: 'getblockchaininfo',
+      params: []
+    })
   }
 
   /**
    * Get network info from the core itself
    *
-   * @return {Promise} Axios promise (blocks, headers, bestblockhash, difficulty, mediantime, softforks)
+   * @return {Promise} RPC result (blocks, headers, bestblockhash, difficulty, mediantime, softforks)
    */
   getNetworkInfo() {
-    return this.bitcoind
-      .post('/', {
-        jsonrpc: '1.0',
-        id: this.rpcId,
-        method: 'getnetworkinfo',
-        params: []
-      })
-      .then((response) => {
-        return Promise.resolve(response.data.result)
-      })
+    return this.call({
+      jsonrpc: '1.0',
+      id: this.rpcId,
+      method: 'getnetworkinfo',
+      params: []
+    })
   }
 
   /**
    * Get mining info from the BCHN itself
    *
-   * @return {Promise} Axios promise (blocks, difficulty, networkhashps)
+   * @return {Promise} RPC result (blocks, difficulty, networkhashps)
    */
   getMiningInfo() {
-    return this.bitcoind
-      .post('/', {
-        jsonrpc: '1.0',
-        id: this.rpcId,
-        method: 'getmininginfo',
-        params: []
-      })
-      .then((response) => {
-        return Promise.resolve(response.data.result)
-      })
+    return this.call({
+      jsonrpc: '1.0',
+      id: this.rpcId,
+      method: 'getmininginfo',
+      params: []
+    })
   }
 
   /**
    * Estimate BCH fee
-   * @return {Promise} Axios promise (fee)
+   * @return {Promise} RPC result (fee)
    */
   estimateFee() {
-    return this.bitcoind
-      .post('/', {
-        jsonrpc: '1.0',
-        id: this.rpcId,
-        method: 'estimatefee'
-      })
-      .then((response) => {
-        return Promise.resolve(response.data.result)
-      })
+    return this.call({
+      jsonrpc: '1.0',
+      id: this.rpcId,
+      method: 'estimatefee'
+    })
   }
 
   /**
    * Get raw transaction details (already decoded)
    * @param {String} hash Transaction hash
-   * @erturn {Promise} Axios promise
+   * @return {Promise} RPC result
    */
   getRawTransaction(hash) {
-    return this.bitcoind
-      .post('/', {
-        jsonrpc: '1.0',
-        id: this.rpcId,
-        method: 'getrawtransaction',
-        params: [hash, true]
-      })
-      .then((response) => {
-        return Promise.resolve(response.data.result)
-      })
+    return this.call({
+      jsonrpc: '1.0',
+      id: this.rpcId,
+      method: 'getrawtransaction',
+      params: [hash, true]
+    })
   }
 
   /**
    * Get block (decoded verbosity 1)
    * @param {String} hash Block header hash
-   * @erturn {Promise} Axios promise
+   * @return {Promise} RPC result
    */
   getBlock(hash) {
-    return this.bitcoind
-      .post('/', {
-        jsonrpc: '1.0',
-        id: this.rpcId,
-        method: 'getblock',
-        params: [hash]
-      })
-      .then((response) => {
-        return Promise.resolve(response.data.result)
-      })
+    return this.call({
+      jsonrpc: '1.0',
+      id: this.rpcId,
+      method: 'getblock',
+      params: [hash]
+    })
   }
 }
