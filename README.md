@@ -16,7 +16,7 @@ This information could be anything like market price quotes, network stats, bloc
 
 ## How?
 
-This bot is written in JavaScript using [Node.js](https://nodejs.org/en/download/).
+This bot is written in JavaScript. The Docker image uses [Node.js 26](https://nodejs.org/en/download/), which we also recommend for local development.
 
 The bot is using [JS Finance](finance.melroy.org/docs) to retrieve general cryptocurrency data like the latest prices. On-chain data is retrieved from the [Bitcoin Cash Node](https://bitcoincashnode.org) (BCHN) in order to retrieve information from the Bitcoin Cash network.
 
@@ -45,7 +45,7 @@ There is a Docker image [available on DockerHub](https://hub.docker.com/reposito
 Create Telegram bot via [@BotFather](https://telegram.me/BotFather). Fill-in the applicable tokens/secrets in `.env` file, by using the template (see [.env.example](.env.example)):
 
 ```sh
-BOT_SECRET_URL=change_this_to_a_secure_random_string
+BOT_PATH_SECRET=change_this_to_a_secure_random_string
 TELEGRAM_TOKEN=xyz
 TELEGRAM_BOT_URL=https://yourdomain.com
 BITCOIN_RPC_HOST=localhost
@@ -58,7 +58,7 @@ CHART_IMAGE_API_KEY=aaaabbbbcccc
 
 Where:
 
-- `BOT_SECRET_URL` = A random secret string (hash) which gets added to the webhook bot URL, so the POST webhook path can't easily be found by others. This is **NOT** the same as the bot API token. You can set `BOT_SECRET_URL` to any secret value.
+- `BOT_PATH_SECRET` = A random secret string (hash) which gets added to the webhook bot URL, so the POST webhook path can't easily be found by others. This is **NOT** the same as the bot API token. You can set `BOT_PATH_SECRET` to any secret value.
 - `TELEGRAM_TOKEN` = Secret Bot API token (required).
 - `TELEGRAM_BOT_URL` = Your public domain name you use to communicate against the Telegram web API server (required).
 - `BITCOIN_RPC_HOST` = Bitcoin core host (default: `localhost`), optionally.
@@ -68,7 +68,7 @@ Where:
 - `FULCRUM_RPC_HOST` = Fulcrum RPC host (default: `localhost`), optionally.
 - `FULCRUM_RPC_PORT` = Fulcrum RPC port (default: `50001`), optionally.
 - `LOG_LEVEL` = [Pino Log level](https://github.com/pinojs/pino/blob/main/docs/api.md#loggerlevel-string-gettersetter) (default: `info`), optionally. Could be useful to reduce the amount of log output in production (eg. `warn` or `error`).
-- `CHART_IMAGE_API_KEY` = API key for retrieving TradingView images from [Chart-img](https://chart-img.com/).
+- `CHART_IMAGE_API_KEY` = API key with access to the [Chart-IMG v2 Advanced Chart API](https://doc.chart-img.com/#tradingview-snapshot-v2), used by `/chart`.
 
 Finally, starting the bot server: `pnpm start`
 
