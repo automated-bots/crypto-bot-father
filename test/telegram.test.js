@@ -5,11 +5,14 @@ import { Bot } from 'node-telegram-bot-api'
 import Telegram from '../src/telegram.js'
 import { globalState } from '../src/globalState.js'
 
+const botIdentity = { id: 1, is_bot: true, first_name: 'Test Bot', username: 'mybot' }
+
 function setup(fetcher = {}) {
   const calls = []
   const bot = new Bot('local-test-token', {
     maxRetries: 0,
     fetch: async (url, options) => {
+      if (url.endsWith('/getMe')) return Response.json({ ok: true, result: botIdentity })
       calls.push({ method: url.split('/').at(-1), body: options.body, headers: options.headers })
       return Response.json({ ok: true, result: true })
     }
@@ -46,6 +49,7 @@ test('commands retain default symbols, regex arguments, mentions, and general me
 
 test('overlapping command patterns continue through middleware', async () => {
   const bot = new Bot('test')
+  bot.api.getMe = async () => botIdentity
   const telegram = new Telegram(bot, {})
   const matches = []
   telegram.onText(/hello/, () => matches.push('first'))

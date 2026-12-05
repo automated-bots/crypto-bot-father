@@ -23,6 +23,7 @@ test('actual app starts, registers its webhook, and serves HTTP routes', { timeo
   await writeFile(
     preload,
     `
+    let getMeAttempts = 0;
     globalThis.fetch = async (url, options) => {
       if (!url.startsWith('https://api.telegram.org/')) throw new Error('Unexpected external request');
       const method = url.split('/').at(-1);
@@ -31,6 +32,10 @@ test('actual app starts, registers its webhook, and serves HTTP routes', { timeo
         if (params.get('url') !== 'https://example.invalid/telegram/botlocal-test-secret') throw new Error('Incorrect webhook');
       }
       console.log('MOCK_TELEGRAM:' + method);
+      if (method === 'getMe') {
+        if (++getMeAttempts === 1) return Response.json({ ok: false, error_code: 401, description: 'Simulated initialization failure' }, { status: 401 });
+        return Response.json({ ok: true, result: { id: 1, is_bot: true, first_name: 'Test Bot', username: 'testbot' } });
+      }
       return Response.json({ ok: true, result: true });
     };
   `
@@ -78,15 +83,18 @@ test('actual app starts, registers its webhook, and serves HTTP routes', { timeo
   assert.equal((await fetch(`${origin}/missing`)).status, 404)
   assert.equal((await fetch(`${origin}/favicon.ico`)).status, 404)
   const webhook = `${origin}/telegram/botlocal-test-secret`
-  const response = await fetch(webhook, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      update_id: 1,
-      message: { message_id: 1, date: 1, chat: { id: 42, type: 'private' }, from: { id: 42, first_name: 'Tester' }, text: '/help' }
+  const postUpdate = () =>
+    fetch(webhook, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        update_id: 1,
+        message: { message_id: 1, date: 1, chat: { id: 42, type: 'private' }, from: { id: 42, first_name: 'Tester' }, text: '/help' }
+      })
     })
-  })
-  assert.equal(response.status, 200)
+  assert.equal((await postUpdate()).status, 500)
+  assert.doesNotMatch(output, /MOCK_TELEGRAM:sendMessage/)
+  assert.equal((await postUpdate()).status, 200)
   assert.equal((await fetch(webhook, { method: 'POST' })).status, 200)
   assert.equal((await fetch(`${origin}/telegram/botwrong`, { method: 'POST' })).status, 404)
   await new Promise((resolve) => setTimeout(resolve, 50))

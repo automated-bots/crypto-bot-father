@@ -55,9 +55,14 @@ export default class Telegram {
   /**
    * Send image to Telegram chat
    * @param {Number} chartId Telegram chat ID
-   * @param {Stream} image Stream/buffer image
+   * @param {Stream|Buffer|string} image Image data or a chart error message
    */
   sendImage(chartId, image) {
+    if (typeof image === 'string') {
+      this.sendMessage(chartId, image)
+      return
+    }
+
     this.bot.api
       .sendPhoto({
         chat_id: chartId,

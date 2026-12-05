@@ -21,8 +21,8 @@ importers:
         specifier: ^3.7.2
         version: 3.7.2
       node-telegram-bot-api:
-        specifier: ^2.1.0
-        version: 2.1.0
+        specifier: ^2.5.0
+        version: 2.5.0
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -693,9 +693,9 @@ packages:
     peerDependencies:
       eslint: ^9.22.0 || ^10.0.0
 
-  node-telegram-bot-api@2.1.0:
-    resolution: {integrity: sha512-IXWp7Qzhwv21DqTw0g1CcppTb4TCzrQ949RVdtAmgiHAu3KbcRPyCAFXLaFAViqWDVx8GLZjnWiWJ7pWSj2PRA==}
-    engines: {node: '>=18'}
+  node-telegram-bot-api@2.5.0:
+    resolution: {integrity: sha512-5oRUdoFsfNZ28HjDzQO0gZKEvvDgVkMQZ8WJmbJpUM11k83K9kkTMDkQFLr5xHwbxkgu84/EQDbvr4zLrrM3hw==}
+    engines: {node: '>=18.2.0'}
 
   object-inspect@1.13.4:
     resolution: {integrity: sha512-W67iLl4J2EXEGTbfeHCffrjDfitvLANg0UlX3wFUUSTx92KXRFegMHUVgSqE+wvhAbi4WqjGg9czysTV2Epbew==}
@@ -1676,7 +1676,7 @@ snapshots:
       - ts-declaration-location
       - typescript
 
-  node-telegram-bot-api@2.1.0: {}
+  node-telegram-bot-api@2.5.0: {}
 
   object-inspect@1.13.4: {}
 
