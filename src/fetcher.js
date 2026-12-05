@@ -557,30 +557,51 @@ Next block hash: ${nextBlockText}`
    * Retrieve TradingView chart
    * @param {String} symbol Crypto symbol
    * @param {String} quoteSymbol (Optionally) Quote symbol (eg. USD)
-   * @return {Stream} Image stream data
+   * @param {String} exchange TradingView exchange
+   * @return {Promise<Stream|string>} Image stream or chart error
    */
-  async chartImage(symbol, quoteSymbol = 'USD') {
+  async chartImage(symbol, quoteSymbol = 'USD', exchange = 'COINBASE') {
     try {
-      const image = await request('https://api.chart-img.com/v1/tradingview/advanced-chart', {
-        params: {
-          symbol: symbol + quoteSymbol,
+      const image = await request('https://api.chart-img.com/v2/tradingview/advanced-chart', {
+        json: {
+          symbol: exchange.toUpperCase() + ':' + (symbol + quoteSymbol).toUpperCase(),
           interval: '4h',
-          studies: ['RSI', 'MACD']
+          theme: 'dark',
+          width: 800,
+          height: 600,
+          format: 'png',
+          override: { mainPaneHeight: 360, showVertGrid: true, showHorzGrid: true, showPriceLine: true, showSymbolLabelsAction: true },
+          studies: [{ name: 'Volume', forceOverlay: true }, { name: 'Relative Strength Index' }, { name: 'MACD' }]
         },
-        headers: { Authorization: 'Bearer ' + CHART_IMAGE_API_KEY },
-        stream: true
+        headers: { 'x-api-key': CHART_IMAGE_API_KEY },
+        stream: true,
+        streamContentType: 'image/png'
       })
       if (image) {
-        return image
-      } else {
-        return 'Error: Could not find chart data in response'
+        let prefix = Buffer.alloc(0)
+        for await (const chunk of image.iterator({ destroyOnReturn: false })) {
+          prefix = Buffer.concat([prefix, chunk])
+          if (prefix.length >= 8) break
+        }
+        if (prefix.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') {
+          image.unshift(prefix)
+          return image
+        }
+        image.destroy()
       }
+      return 'Error: Chart provider did not return a PNG'
     } catch (error) {
+      if (Array.isArray(error.body)) {
+        const messages = error.body.map((issue) => issue?.msg).filter((message) => typeof message === 'string')
+        if (messages.length) return 'Error: ' + Misc.makeSafeMarkdownString(messages.join('; '))
+      }
       // Chart-img.com returns a non 2xx error code
       if (typeof error.body?.error === 'string') {
         return 'Error: ' + Misc.makeSafeMarkdownString(error.body.error)
       } else if (typeof error.body?.message === 'string') {
         return 'Error: ' + Misc.makeSafeMarkdownString(error.body.message)
+      } else if (error.unexpectedContentType) {
+        return 'Error: Chart provider did not return a PNG'
       } else if (error instanceof RuntimeError) {
         return 'Error: ' + Misc.makeSafeMarkdownString(error.message)
       } else {

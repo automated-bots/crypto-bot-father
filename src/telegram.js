@@ -97,7 +97,7 @@ General:
   /stats \\<symbol\\> \\- Get latest market statistics \\(default BCH\\)
   /overview \\[\\<limit\\>\\] \\- General crypto market overview, limit is optional
   /detailedoverview \\[\\<limit\\>\\] \\- Detailed crypto market overview, limit is optional
-  /chart \\<symbol\\> \\- Retrieve a chart from Tradingview \\(default BCH\\)
+  /chart \\<symbol\\> \\- Retrieve a chart from Tradingview \\(default BCH\\) or specify an exchange: /chart BINANCE:ETH USDT
   /faq \\- Frequently Asked Questions
 
 Bitcoin Cash:
@@ -285,14 +285,10 @@ More info:
     })
 
     // chart command (/chart <symbol> [<quote_symbol>]) - provide your own base symbol, and optionally a second parameter as the quote symbol
-    this.onText(/^[/|!]chart@?\S* (\w+) ?(\w+)?/, (msg, match) => {
-      const symbol = match[1].trim()
-      let quoteSymbol = 'USD' // Default
-      if (typeof match[2] !== 'undefined') {
-        quoteSymbol = match[2].trim()
-      }
+    this.onText(/^[/|!]chart@?\S*\s+(?:(\w+):)?(\w+)(?:\s+(\w+))?\s*$/i, (msg, match) => {
+      const [, exchange, symbol, quoteSymbol] = match
       this.fetcher
-        .chartImage(symbol, quoteSymbol)
+        .chartImage(symbol, quoteSymbol, exchange)
         .then((image) => this.sendImage(msg.chat.id, image))
         .catch((error) => logger.error(error))
     })
